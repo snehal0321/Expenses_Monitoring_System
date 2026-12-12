@@ -43,7 +43,8 @@
 
 /* Individual items */
 .cluster-item {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
   padding: 8px 12px;
   border-radius: var(--radius);
   cursor: pointer;
@@ -137,34 +138,87 @@
   outline-offset: 3px;
 }
 
-/* Responsive: stack on very small screens */
-@media (max-width: 420px) {
-  .cluster-list {
+@media (max-width: 600px) {
+  .cluster {
     flex-direction: column;
+    padding: 1px;
+    background: transparent;
+  }
+
+  .cluster-list {
+    flex-direction: row;
     gap: 6px;
   }
+
   .cluster-nav {
     width: 60%;
     padding: 8px;
   }
+
   .cluster-item {
-    width: 60%;
+    flex-direction: row;
+    width: 30%;
     text-align: center;
-    padding: 12px;
+    padding: 4px;
   }
+
   .cluster-item button {
+    width: 27%;
+    padding: 0px 5px;
+    text-align: center;
+  }
+
+  .cluster-item-addbutton {
     width: 60%;
     padding: 0px 5px;
     text-align: center;
   }
-  .cluster-item-addbutton  {
+
+  .cluster-item-deletebutton {
+    width: 27%;    
+    text-align: center;
+  }
+}
+
+/* Responsive: stack on very small screens */
+@media (max-width: 420px) {
+  .cluster {
+    flex-direction: column;
+    padding: 1px;
+    background: transparent;
+  }
+
+  .cluster-list {
+    flex-direction: row;
+    gap: 6px;
+  }
+
+  .cluster-nav {
+    width: 60%;
+    padding: 8px;
+  }
+
+  .cluster-item {
+    flex-direction: row;
+    width: 30%;
+    text-align: center;
+    padding: 4px;
+  }
+
+  .cluster-item button {
+    width: 27%;
+    padding: 0px 5px;
+    text-align: center;
+  }
+
+  .cluster-item-addbutton {
     width: 60%;
     padding: 0px 5px;
     text-align: center;
   }
-  .cluster-item-deletebutton  {
-    width: 60%;
-    padding: 0px 5px;
+
+  .cluster-item-deletebutton {
+    width: 27%;    
     text-align: center;
   }
 }
