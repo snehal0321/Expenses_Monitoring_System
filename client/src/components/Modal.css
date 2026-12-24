@@ -1,0 +1,20 @@
+.modal {
+  border: 0; padding: 0; background: transparent; color: var(--text);
+  width: min(480px, 100%); max-height: 92vh; margin: auto;
+}
+.modal::backdrop { background: rgba(10, 12, 30, 0.55); backdrop-filter: blur(2px); }
+.modal__panel {
+  background: var(--surface); border-radius: var(--radius); padding: 20px;
+  display: flex; flex-direction: column; gap: 14px; box-shadow: var(--shadow);
+  max-height: 92vh; overflow-y: auto;
+}
+.modal__title { font-size: 1.2rem; }
+.modal__body { display: flex; flex-direction: column; gap: 10px; }
+.modal__actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 4px; }
+
+/* phones: bottom sheet */
+@media (max-width: 560px) {
+  .modal { margin: auto 0 0; width: 100%; max-width: 100%; }
+  .modal__panel { border-radius: var(--radius) var(--radius) 0 0; padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+  .modal__actions .btn { flex: 1; }
+}

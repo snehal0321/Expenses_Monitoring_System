@@ -1,231 +1,190 @@
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState } from "react";
 import ExpenseItem from "./ExpenseItem.jsx";
+import TransactionForm from "./TransactionForm.jsx";
+import { ConfirmDialog } from "./Modal.jsx";
+import Modal from "./Modal.jsx";
+import { api } from "../api/client.js";
+import { money, dayLabel, monthLabel, shiftMonth } from "../utils/format.js";
 import "./Expenses.css";
-import ErrorModule from "./ErrorModule.jsx";
-import InputModule from "./InputModel.jsx";
-import { useContext } from "react";
-import { AuthContext } from "../AuthContext.jsx";
 
-function Expenses({ ClusterType }) {
-  const [expenses, setExpenses] = useState([]);
-  const [showDialog, setShowDialog] = useState(false);
-  const [showInputBox, setShowInputBox] = useState(false);
+// Everything for one cluster: balance summary, actions and the ledger.
+export default function Expenses({ clusterId, version, clusters, people, onChanged, onCarried, onGone, notify,setLoading }) {
+  const [data, setData] = useState(null);
   const [error, setError] = useState("");
-  // const [selectedYear, setSelectedYear] = useState("");
-  const [isLoading, setIsLoading] = useState(true);
-  const { user } = useContext(AuthContext);
-
-  console.log("ClusterType in Expenses:", ClusterType.title);
-
-  const fetchExpenses = async () => {
-    const cluster = ClusterType.title;
-    try {
-      const response = await fetch(
-        `https://expenses-monitoring-system-1.onrender.com/api/expenses/${cluster}`
-      );
-      const data = await response.json();
-
-      const processedData = data.map((item) => ({
-        ...item,
-        date: new Date(item.date),
-      }));
-
-      // if (processedData.length > 0) {
-      //   setSelectedYear(
-      //     processedData[0].date.toLocaleString("default", { month: "long" })
-      //   );
-      // }
-
-      setExpenses(processedData);
-      setIsLoading(false);
-
-      console.log("Fetched expenses:", data);
-    } catch (error) {
-      console.error("Error fetching expenses:", error);
-    }
-  };
+  const [form, setForm] = useState(null); // { type } or { txn }
+  const [toDelete, setToDelete] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+  const [confirmCluster, setConfirmCluster] = useState(false);
+  const [carrying, setCarrying] = useState(false);
 
   useEffect(() => {
-    fetchExpenses();
-  }, [ClusterType]);
+    let alive = true;
+    setLoading(true);
+    api(`/clusters/${clusterId}`)
+      .then((d) => { if (alive) { setData(d); setError(""); } })
+      .catch((e) => alive && setError(e.message));
+    setLoading(false);
+    return () => { alive = false; };
+  }, [clusterId, version]);
 
-  // function handleYearChange(year) {
-  //   setSelectedYear(year);
-  // }
+  if (error && !data) return <div className="banner banner--error">{error}</div>;
+  if (!data) return <p className="muted center">Loading…</p>;
 
-  const selectedYear = useMemo(() => {
-    return ClusterType?.date
-      ? new Date(ClusterType.date).toLocaleString("default", { month: "long" })
-      : "";
-  }, [ClusterType]);
-
-  const filteredItems = useMemo(() => {
-    return expenses.filter(
-      (item) =>
-        item.date.toLocaleString("default", { month: "long" }) ===
-          selectedYear && item.user === user
-    );
-  }, [expenses, selectedYear]);
-
-  useEffect(() => {
-    if (isLoading) return;
-    if (filteredItems.length === 0) {
-      // setShowDialog(true);
-      console.log("No items found for", selectedYear);
-      setError(`No items found for ${selectedYear}.`);
-    } else {
-      // setShowDialog(false);
-      //  setError('');
-    }
-  }, [filteredItems]);
-
-  async function handleSave() {
-    // Logic to save the new expense
-    try {
-      if (document.getElementById("Amount").value === "") {
-        throw new Error("Amount fields are required!");
-      }
-      if (document.getElementById("Title").value === "") {
-        throw new Error("Title fields are required!");
-      }
-      if (document.getElementById("date").value === "") {
-        throw new Error("Date fields are required!");
-      }
-    } catch (error) {
-      setShowDialog(true);
-      setError(error.message);
-      return;
-    }
-    const ExpenseData = {
-      title: document.getElementById("Title").value.trim(),
-      amount: document.getElementById("Amount").value,
-      date: new Date(document.getElementById("date").value),
-      cluster: ClusterType.title.trim(),
-      user: user,
-    };
-    setExpenses((pervExpenses) => [...pervExpenses, ExpenseData]);
-    // console.log('Expense saved!');
-    const response = await fetch(
-      "https://expenses-monitoring-system-1.onrender.com/api/expenses/save",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(ExpenseData),
-      }
-    );
-    const data = await response.json();
-    console.log("Saved:", data);
-    setShowInputBox(false);
-    fetchExpenses();
-
-    return response.data;
+  const { cluster, summary, transactions } = data;
+  const groups = [];
+  for (const t of transactions) {
+    const day = t.date.slice(0, 10);
+    const last = groups[groups.length - 1];
+    if (last?.day === day) last.items.push(t); else groups.push({ day, items: [t] });
   }
 
-  async function handleDelete(id) {
+  async function confirmDelete() {
+    setDeleting(true);
     try {
-      const response = await fetch(
-        `https://expenses-monitoring-system-1.onrender.com/api/expenses/${id}`,
-        {
-          method: "DELETE", // ✅ correct method
-          headers: {
-            "Content-Type": "application/json",
-          },
-        }
-      );
-
-      if (!response.ok) {
-        throw new Error("Failed to delete expense");
-      }
-
-      const data = await response.json();
-      console.log("Deleted:", data);
-
-      // ✅ Refresh the list after delete
-      fetchExpenses();
-
-      return data;
-    } catch (error) {
-      console.error("Error deleting expense:", error);
+      await api(`/transactions/${toDelete._id}`, { method: "DELETE" });
+      setToDelete(null);
+      notify("Deleted");
+      onChanged();
+    } catch (e) {
+      notify(e.message);
     }
+    setDeleting(false);
   }
 
-  useEffect(() => {
-    console.log("Updated expenses:", expenses);
-  }, [expenses]);
-
-  const Totalamount = filteredItems.reduce(
-    (total, item) => total + parseFloat(item.amount),
-    0
-  );
-  const balance = ClusterType.balance - Totalamount;
-
-  // if (isLoading) {
-  //   setShowDialog(false);
-  //   return <div>Loading....</div>;
-  // }
-  useEffect(() => {
-    if (isLoading) setShowDialog(false);
-  }, [isLoading]);
+  async function carry() {
+    setCarrying(true);
+    try {
+      const created = await api(`/clusters/${clusterId}/carry`, { method: "POST" });
+      notify(`Carried to ${monthLabel(created.month)}`);
+      onCarried(created);
+    } catch (e) {
+      notify(e.message);
+    }
+    setCarrying(false);
+  }
 
   return (
-    <div className="expenses">
-      <h1>{ClusterType.title}</h1>
-      <button onClick={() => setShowInputBox(true)}>Add Expense</button>
-      <div className="balance-display">Balance: {balance}</div>
-      {showInputBox && (
-        <InputModule
-          open={showInputBox}
-          onClose={() => setShowInputBox(false)}
-          onSave={handleSave}
-        >
-          <h2>Input Expense Details Here</h2>
-          <input id="Amount" type="number" placeholder="Amount" />
-          <br />
-          <input id="Title" type="text" placeholder="Title" />
-          <br />
-          <input id="date" type="date" />
-          <br />
-        </InputModule>
+    <section className="cluster-view">
+      <div className="summary">
+        <div className="summary__top">
+          <h2>{cluster.title}</h2>
+          <span className="muted">Balance</span>
+        </div>
+        <div className={`summary__balance ${summary.balance < 0 ? "neg" : ""}`}>{money(summary.balance)}</div>
+        <div className="summary__split">
+          <span>Cash <strong className={summary.cash < 0 ? "neg" : ""}>{money(summary.cash)}</strong></span>
+          <span>Account <strong className={summary.account < 0 ? "neg" : ""}>{money(summary.account)}</strong></span>
+        </div>
+        <dl className="summary__stats">
+          <div><dt>Credited</dt><dd>{money(summary.credited)}</dd></div>
+          <div><dt>Spent</dt><dd>{money(summary.spent)}</dd></div>
+          {summary.lent > 0 && <div><dt>Lent</dt><dd>{money(summary.lent)}</dd></div>}
+          {summary.repaid > 0 && <div><dt>Repaid</dt><dd>{money(summary.repaid)}</dd></div>}
+        </dl>
+      </div>
+
+      <div className="actions">
+        <button className="btn btn-primary" onClick={() => setForm({ type: "expense" })}>+ Expense</button>
+        <button className="btn btn-soft" onClick={() => setForm({ type: "credit" })}>Money in</button>
+        <button className="btn btn-soft" onClick={() => setForm({ type: "lent" })}>Paid for someone</button>
+      </div>
+
+      {groups.length === 0 ? (
+        <p className="empty">No transactions yet. Tap “+ Expense” to add the first one.</p>
+      ) : (
+        groups.map((g) => (
+          <div key={g.day} className="day">
+            <h3 className="day__label">{dayLabel(g.day)}</h3>
+            <ul className="txn-list">
+              {g.items.map((t) => (
+                <ExpenseItem key={t._id} txn={t} onEdit={() => setForm({ txn: t })} onDelete={() => setToDelete(t)} />
+              ))}
+            </ul>
+          </div>
+        ))
       )}
 
-      {/* <ExpensesFilter
-        selected={selectedYear}
-        selectedYear={handleYearChange}
-        expensesData={expenses}
-      /> */}
+      <div className="cluster-footer">
+        <button className="btn btn-ghost btn-sm" onClick={carry} disabled={carrying}>
+          {carrying ? "Carrying…" : `Carry balance to ${monthLabel(shiftMonth(cluster.month, 1))}`}
+        </button>
+        <button className="btn btn-ghost btn-sm btn-danger-text" onClick={() => setConfirmCluster(true)}>Delete cluster</button>
+      </div>
 
-      {showDialog && (
-        <ErrorModule
-          // message={`No items found for ${selectedYear}.`}
-          message={error}
-          open={showDialog}
-          onClose={() => {
-            setShowDialog(false);
-          }}
+      {form && (
+        <TransactionForm
+          type={form.type}
+          txn={form.txn}
+          clusters={clusters}
+          clusterId={clusterId}
+          people={people}
+          onClose={() => setForm(null)}
+          onSaved={(msg) => { setForm(null); notify(msg); onChanged(); }}
+          setLoading={setLoading}
         />
       )}
-      {filteredItems.map(
-        (item) => (
-          (item.date = new Date(item.date)),
-          (
-            <ExpenseItem
-              key={item._id}
-              title={item.title}
-              amount={item.amount}
-              date={item.date}
-              onDelete={() => handleDelete(item._id)}
-            />
-          )
-        )
+
+      {toDelete && (
+        <ConfirmDialog title="Delete this entry?" danger confirmLabel="Delete" busy={deleting}
+          onConfirm={confirmDelete} onCancel={() => setToDelete(null)}>
+          <p><strong>{toDelete.title}</strong> · {money(toDelete.amount)}</p>
+          {toDelete.groupId && <p className="hint">This payment was split across clusters; every part will be deleted.</p>}
+        </ConfirmDialog>
       )}
-      <div className="item__price">
-        <h3>Total Expense in {selectedYear} :</h3>
-        <h3>₹{Totalamount.toFixed(2)}</h3>
-      </div>
-    </div>
+
+      {confirmCluster && (
+        <DeleteClusterDialog
+          cluster={cluster}
+          count={transactions.length}
+          others={clusters.filter((c) => c._id !== clusterId)}
+          onClose={() => setConfirmCluster(false)}
+          onDeleted={() => { setConfirmCluster(false); notify("Cluster deleted"); onGone(); }}
+        />
+      )}
+    </section>
   );
 }
 
-export default Expenses;
+// Deleting a cluster that holds money asks what to do with it first.
+function DeleteClusterDialog({ cluster, count, others, onClose, onDeleted }) {
+  const hasData = count > 0 || cluster.balance > 0;
+  const [choice, setChoice] = useState(others[0]?._id || "force");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function run() {
+    setBusy(true);
+    setError("");
+    try {
+      const query = !hasData ? "" : choice === "force" ? "?force=1" : `?moveTo=${choice}`;
+      await api(`/clusters/${cluster._id}${query}`, { method: "DELETE" });
+      onDeleted();
+    } catch (e) {
+      setError(e.message);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal onClose={onClose} title={`Delete “${cluster.title}”?`}>
+      <div className="modal__body">
+        {!hasData ? <p>This cluster is empty.</p> : (
+          <>
+            <p>It has {count} {count === 1 ? "entry" : "entries"}{cluster.balance > 0 ? ` and an opening balance of ${money(cluster.balance)}` : ""}. What should happen to them?</p>
+            <label className="field">
+              <select value={choice} onChange={(e) => setChoice(e.target.value)}>
+                {others.map((c) => <option key={c._id} value={c._id}>Move everything to “{c.title}”</option>)}
+                <option value="force">Delete everything permanently</option>
+              </select>
+            </label>
+          </>
+        )}
+      </div>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      <div className="modal__actions">
+        <button className="btn btn-ghost" onClick={onClose} disabled={busy}>Cancel</button>
+        <button className="btn btn-danger" onClick={run} disabled={busy}>{busy ? "Working…" : "Delete cluster"}</button>
+      </div>
+    </Modal>
+  );
+}

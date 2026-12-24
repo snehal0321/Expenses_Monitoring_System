@@ -1,59 +1,61 @@
-# Expense Tracker App
+# Expenses Monitoring System
 
-A simple and intuitive expense tracking application built with React.js that helps users manage their personal finances effectively.
+Personal expense tracker: React + Vite (client) and Express + MongoDB (server).
 
-## Features
+## How money is modelled
 
-- Add and track daily expenses
-- Categorize expenses
-- Filter expenses by year
-- Visual representation of monthly expenses through chart
-- Responsive design for all devices
+* **Cluster** = a pot of money for one month (Bazar, Petrol, EMI saving, Personal…).
+* Every movement is a **transaction** inside a cluster:
+  * **Expense** – money you spent
+  * **Money in** – money added to the cluster (salary, someone gave you money)
+  * **Paid for someone** – you paid on someone else's behalf (shows up in *Owed to me*)
+  * **Paid back** – that person returned it (credited to a cluster you pick)
+* Each transaction is **Cash** or **Account**, so each cluster shows its cash and account balance separately.
+* One payment can be **split across clusters** (e.g. ₹441 tap = ₹280 bazar + ₹161 personal).
+* **Balances are computed**, never stored, so editing or deleting an entry can't leave a wrong number behind.
+* **Carry balance to next month** creates next month's cluster with what is left (cash stays cash).
+* **Deleting a cluster** asks whether to move its entries to another cluster or delete them.
 
-## Technologies Used
-
-- React.js
-- CSS3
-- JavaScript (ES6+)
-
-## Installation
-
-1. Clone the repository
+## Run locally
 
 ```bash
-git clone [repository-url]
-```
-
-2. Install dependencies
-
-```bash
+# 1. server
+cd server
+cp .env.example .env      # then fill in MONGO_URI and JWT_SECRET
 npm install
+npm run dev               # http://localhost:8080
+
+# 2. client (new terminal, project root)
+npm install
+npm run dev               # http://localhost:5173  (proxies /api to the server)
 ```
 
-3. Run the application
+## Upgrading existing data (one time)
+
+Old expenses are linked to clusters by *title*; the new version links them by id.
 
 ```bash
-npm start
+cd server
+npm run migrate            # dry run: shows what would change
+npm run migrate -- --apply # writes the changes
 ```
 
-## Usage
+Old plain-text passwords keep working: each one is converted to a hash the first time that user logs in.
 
-1. Add new expenses using the "Add New Expense" button
-2. Fill in expense details (title, amount, date)
-3. View expenses filtered by year
-4. Monitor spending patterns through the visual chart
+## Deploying
 
-## Demo
+* Server (Render): needs `MONGO_URI`, `JWT_SECRET` and optionally `CORS_ORIGINS`. Deploy the server **before** the client, then run the migration.
+* Client (Netlify): optionally set `VITE_API_URL` (defaults to the Render URL in `client/src/api/client.js`). `public/_redirects` makes refreshing `/login` work.
 
-For demo click the link below
-https://expensemonitering.netlify.app/
+## API (all routes except login need `Authorization: Bearer <token>`)
 
-The site is still under production phase therefore login with credentials given :
-
-username : tester
-
-password : pass
-
-## Developer
-
-### Snehal Mashelkar
+| Method | Path | Purpose |
+| --- | --- | --- |
+| POST | `/api/auth/login` | returns `{ token, user }` |
+| GET | `/api/clusters?month=YYYY-MM` | clusters of a month with computed summary |
+| POST | `/api/clusters` | create cluster |
+| GET / PATCH / DELETE | `/api/clusters/:id` | detail + ledger / rename / delete (`?moveTo=` or `?force=1`) |
+| POST | `/api/clusters/:id/carry` | create next month's cluster from the balance |
+| POST | `/api/transactions` | add (supports `splits`) |
+| PATCH / DELETE | `/api/transactions/:id` | edit / delete |
+| GET | `/api/transactions/owed` | who owes you how much |

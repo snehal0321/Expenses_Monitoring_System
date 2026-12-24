@@ -1,111 +1,25 @@
-.expense-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
-  padding: 0.5rem;
-  margin: 1rem 0;
-  border-radius: 12px;
-  background-color: #4b4b4b;
-  flex-wrap: wrap;
+.txn {
+  display: flex; align-items: center; gap: 10px; padding: 12px 8px 12px 14px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
 }
+.txn__main { flex: 1; min-width: 0; }
+.txn__title { font-weight: 600; overflow-wrap: anywhere; }
+.txn__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; }
+.txn__note { font-size: 0.8rem; color: var(--muted); }
+.txn__amount { font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.txn__amount.is-in { color: var(--ok); }
+.txn__actions { display: flex; }
 
-.expense-item__description {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  align-items: flex-end;
-  flex-flow: column-reverse;
-  justify-content: flex-start;
-  flex: 1;
+.tag {
+  font-size: 0.7rem; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+  background: var(--surface-2); color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em;
 }
+.tag--cash { background: var(--warn-soft); color: var(--warn); }
+.tag--account { background: var(--accent-soft); color: var(--accent); }
+.tag--credit, .tag--repaid { background: var(--ok-soft); color: var(--ok); }
+.tag--lent { background: var(--bad-soft); color: var(--bad); }
 
-.expense-item h2 {
-  color: white;
-  font-size: 1rem;
-  flex: 1;
-  margin: 0 1rem;
-}
-
-.expense-item__price {
-  font-size: 1rem;
-  font-weight: bold;
-  color: white;
-  background-color: #40005d;
-  border: 1px solid white;
-  padding: 0.5rem;
-  border-radius: 12px;
-}
-
-.delete-button {
-  /* all: unset; */
-  display: inline-block;
-  background-color: black;
-  color: white;
-  border-radius: 12px;
-  padding: 0.5rem 0.6rem;
-  margin-left: 1rem;
-  cursor: pointer;
-}
-
-.delete-button:hover {
-  box-shadow: 0 px 10px #ff1a1a;
-}
-
-/* 🖥️ Larger screens */
-@media (min-width: 580px) {
-  .expense-item__description {
-    flex-direction: row;
-    align-items: center;
-    justify-content: flex-start;
-    flex: 1;
-  }
-
-  .expense-item__description h2 {
-    font-size: 1.25rem;
-  }
-
-  .expense-item__price {
-    font-size: 1.25rem;
-    padding: 0.5rem 1.5rem;
-  }
-  .delete-button .icon {
-    display: none;
-    /* padding: 1px; */
-    /* margin-left: 2px; */
-  }
-}
-
-/* 📱 Mobile view improvement */
-@media (max-width: 579px) {
-  .expense-item {
-    flex-direction: row;
-    align-items: center;
-  }
-
-  .expense-item__description {
-    flex-direction: row; /* Title beside date */
-    align-items: center;
-    justify-content: flex-start;
-    width: 100%;
-  }
-
-  .expense-item__description h2 {
-    margin: 0 0 0 1rem;
-    font-size: 1rem;
-  }
-
-  .expense-item__price {
-    align-self: flex-end;
-    margin-top: 0.5rem;
-  }
-
-  @media (max-width: 768px) {
-    .delete-button .text {
-      display: none;
-    }
-    .delete-button .icon {
-      display: inline;
-    }
-  }
+@media (max-width: 480px) {
+  .txn { flex-wrap: wrap; }
+  .txn__actions { margin-left: auto; }
 }

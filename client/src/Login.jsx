@@ -1,78 +1,51 @@
-import React, { useContext, useRef, useEffect } from "react";
-import { AuthContext } from "./AuthContext";
-import { useNavigate } from "react-router-dom"; // ✅ import this
+import { useContext, useState } from "react";
+import { Navigate, useNavigate } from "react-router-dom";
+import { AuthContext } from "./AuthContext.jsx";
+import logo from "./assets/FullLogo.png";
 import "./Login.css";
 
-function Login() {
-  const { login } = useContext(AuthContext);
-  const [open, setOpen] = React.useState(true);
-  const dialogRef = useRef(null);
-  const navigate = useNavigate(); // ✅ initialize navigation
+export default function Login() {
+  const { login, isAuthenticated } = useContext(AuthContext);
+  const navigate = useNavigate();
+  const [user, setUser] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
 
-  const handleFormKeyDown = (event) => {
-    if (event.key === "Enter") {
-      event.preventDefault();
-      document.getElementById("login-button").click();
-    }
-  };
+  if (isAuthenticated) return <Navigate to="/" replace />;
 
-  const handleLogin = async (e) => {
+  async function handleSubmit(e) {
     e.preventDefault();
-
-    const user = document.getElementById("username").value.trim();
-    const password = document.getElementById("password").value.trim();
-
-    if (!user || !password) {
-      alert("Please enter both username and password");
-      return;
+    if (!user.trim() || !password) return setError("Enter both username and password");
+    setBusy(true);
+    setError("");
+    try {
+      await login({ user: user.trim(), password });
+      navigate("/", { replace: true });
+    } catch (err) {
+      setError(err.message);
+      setBusy(false);
     }
-
-    const success = await login({ user, password });
-    if (!success) {
-      alert("Invalid username or password");
-    } else {
-      setOpen(false);
-
-      // ✅ Redirect to main page after login
-      navigate("/");
-    }
-  };
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (open) {
-      if (!dialog.open) dialog.showModal();
-    } else {
-      if (dialog.open) dialog.close();
-    }
-  }, [open]);
+  }
 
   return (
-    <div className="dialog-backdrop">
-      <form onKeyDown={handleFormKeyDown} onSubmit={handleLogin}>
-        <dialog ref={dialogRef} className="login-module">
-          <h2>Login</h2>
-          <input
-            id="username"
-            autoComplete="off"
-            type="text"
-            placeholder="Username"
-          />
-          <br />
-          <input
-            id="password"
-            type="password"
-            autoComplete="off"
-            placeholder="Password"
-          />
-          <br />
-          <button type="submit" id="login-button">
-            Login
-          </button>
-        </dialog>
+    <div className="login">
+      <form className="login__card" onSubmit={handleSubmit}>
+        <img src={logo} alt="Expenses" className="login__logo" />
+        <h1>Welcome back</h1>
+        <label className="field">
+          <span>Username</span>
+          <input value={user} onChange={(e) => setUser(e.target.value)} autoComplete="username" autoFocus />
+        </label>
+        <label className="field">
+          <span>Password</span>
+          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
+        </label>
+        {error && <p className="form-error" role="alert">{error}</p>}
+        <button className="btn btn-primary" type="submit" disabled={busy}>
+          {busy ? "Signing in… (server may take a few seconds to wake up)" : "Sign in"}
+        </button>
       </form>
     </div>
   );
 }
-
-export default Login;
