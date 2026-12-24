@@ -1,24 +1,19 @@
 import { createRoot } from "react-dom/client";
+import { createBrowserRouter, RouterProvider, Outlet, Navigate } from "react-router-dom";
 import "./index.css";
 import App from "./App.jsx";
-import ProtectedRoute from "./components/ProtectedRoute.jsx";
-import { createBrowserRouter, RouterProvider } from "react-router-dom";
 import Login from "./Login.jsx";
+import ProtectedRoute from "./components/ProtectedRoute.jsx";
 import { AuthProvider } from "./AuthContext.jsx";
 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("/sw.js").then((reg) => {
-      console.log("Service worker registered:", reg);
-
-      // 🔁 Auto-refresh on new SW version
+      // Reload once when a new version of the app is installed.
       reg.onupdatefound = () => {
-        const newWorker = reg.installing;
-        newWorker.onstatechange = () => {
-          if (
-            newWorker.state === "installed" &&
-            navigator.serviceWorker.controller
-          ) {
+        const worker = reg.installing;
+        worker.onstatechange = () => {
+          if (worker.state === "installed" && navigator.serviceWorker.controller) {
             window.location.reload();
           }
         };
@@ -27,27 +22,20 @@ if ("serviceWorker" in navigator) {
   });
 }
 
+// One AuthProvider for every route, so login state is shared.
 const router = createBrowserRouter([
   {
-    path: "/",
     element: (
       <AuthProvider>
-        <ProtectedRoute>
-          <App />
-        </ProtectedRoute>
+        <Outlet />
       </AuthProvider>
     ),
-  },
-  {
-    path: "/login",
-    element: (
-      <AuthProvider>
-        <Login />
-      </AuthProvider>
-    ),
+    children: [
+      { path: "/", element: <ProtectedRoute><App /></ProtectedRoute> },
+      { path: "/login", element: <Login /> },
+      { path: "*", element: <Navigate to="/" replace /> },
+    ],
   },
 ]);
 
-createRoot(document.getElementById("root")).render(
-  <RouterProvider router={router} />
-);
+createRoot(document.getElementById("root")).render(<RouterProvider router={router} />);
