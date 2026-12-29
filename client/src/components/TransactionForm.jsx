@@ -15,7 +15,7 @@ const COPY = {
 //  - credit  : money added to a cluster (salary, someone gave you money…)
 //  - lent    : you paid for someone else (tracked in "Owed to me")
 //  - repaid  : that person paid you back
-export default function TransactionForm({ type, txn, clusters, clusterId, people = [], prefill = {}, onClose, onSaved,setLoading }) {
+export default function TransactionForm({ type, txn, clusters, clusterId, people = [], prefill = {}, onClose, onSaved, setLoading, presentation = "modal" }) {
   const editing = !!txn;
   const kind = editing ? txn.type || "expense" : type;
   const copy = COPY[kind];
@@ -89,100 +89,113 @@ export default function TransactionForm({ type, txn, clusters, clusterId, people
     </select>
   );
 
+  const formContent = (
+    <form onSubmit={submit} className="form">
+      {!split && (
+        <label className="field">
+          <span>Amount (₹)</span>
+          <input type="number" inputMode="decimal" step="0.01" min="0" value={amount}
+            onChange={(e) => setAmount(e.target.value)} placeholder="0" autoFocus />
+        </label>
+      )}
+  
+      {askCluster && !split && (
+        <label className="field">
+          <span>{kind === "credit" || kind === "repaid" ? "Add to cluster" : "Cluster"}</span>
+          {clusterSelect(0)}
+        </label>
+      )}
+  
+      {split && (
+        <div className="field">
+          <span>Split across clusters</span>
+          {parts.map((p, i) => (
+            <div className="split-row" key={i}>
+              {clusterSelect(i)}
+              <input type="number" inputMode="decimal" step="0.01" min="0" value={p.amount}
+                onChange={(e) => setPart(i, { amount: e.target.value })} placeholder="₹" aria-label="Amount" />
+              {parts.length > 2 && (
+                <button type="button" className="icon-btn" aria-label="Remove part"
+                  onClick={() => setParts(parts.filter((_, j) => j !== i))}>×</button>
+              )}
+            </div>
+          ))}
+          <div className="split-foot">
+            {parts.length < Math.min(clusters.length, 6) && (
+              <button type="button" className="link-btn"
+                onClick={() => setParts([...parts, { clusterId: clusters.find((c) => !parts.some((p) => p.clusterId === c._id))?._id || "", amount: "" }])}>
+                + Add another cluster
+              </button>
+            )}
+            <strong>Total {money(total)}</strong>
+          </div>
+        </div>
+      )}
+  
+      <label className="field">
+        <span>{copy.what}</span>
+        <input value={title} onChange={(e) => setTitle(e.target.value)}
+          placeholder={kind === "expense" ? "e.g. Petrol, vegetables" : ""} />
+      </label>
+  
+      {needsPerson && (
+        <label className="field">
+          <span>{kind === "lent" ? "Paid for (name)" : "Received from (name)"}</span>
+          <input value={person} onChange={(e) => setPerson(e.target.value)} list="people" placeholder="e.g. Person Name" />
+          <datalist id="people">{people.map((p) => <option key={p} value={p} />)}</datalist>
+        </label>
+      )}
+  
+      <div className="field">
+        <span>{copy.method}</span>
+        <div className="segmented">
+          {["account", "cash"].map((m) => (
+            <label key={m} className={method === m ? "on" : ""}>
+              <input type="radio" name="method" checked={method === m} onChange={() => setMethod(m)} />
+              {m === "cash" ? "Cash" : "Account"}
+            </label>
+          ))}
+        </div>
+      </div>
+  
+      <label className="field">
+        <span>Date</span>
+        <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+      </label>
+  
+      <label className="field">
+        <span>Note (optional)</span>
+        <input value={note} onChange={(e) => setNote(e.target.value)} />
+      </label>
+  
+      {editing && txn.groupId && (
+        <p className="hint">Part of a split payment: title, date and method change for every part; the amount only for this part.</p>
+      )}
+      {canSplit && (
+        <button type="button" className="link-btn" onClick={toggleSplit}>
+          {split ? "Pay from one cluster only" : "Split across clusters (e.g. part bazar, part personal)"}
+        </button>
+      )}
+      {error && <p className="form-error" role="alert">{error}</p>}
+      <div className="modal__actions">
+        <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
+        <button className="btn btn-primary" disabled={busy}>{busy ? "Saving…" : copy.save}</button>
+      </div>
+    </form>
+  );
+
+  if (presentation === "page") {
+    return (
+      <section className="quick-add-form">
+        <h1>{editing ? `Edit ${copy.title.toLowerCase()}` : copy.title}</h1>
+        {formContent}
+      </section>
+    );
+  }
+
   return (
     <Modal onClose={onClose} title={editing ? `Edit ${copy.title.toLowerCase()}` : copy.title}>
-      <form onSubmit={submit} className="form">
-        {!split && (
-          <label className="field">
-            <span>Amount (₹)</span>
-            <input type="number" inputMode="decimal" step="0.01" min="0" value={amount}
-              onChange={(e) => setAmount(e.target.value)} placeholder="0" autoFocus />
-          </label>
-        )}
-
-        {askCluster && !split && (
-          <label className="field">
-            <span>{kind === "credit" || kind === "repaid" ? "Add to cluster" : "Cluster"}</span>
-            {clusterSelect(0)}
-          </label>
-        )}
-
-        {split && (
-          <div className="field">
-            <span>Split across clusters</span>
-            {parts.map((p, i) => (
-              <div className="split-row" key={i}>
-                {clusterSelect(i)}
-                <input type="number" inputMode="decimal" step="0.01" min="0" value={p.amount}
-                  onChange={(e) => setPart(i, { amount: e.target.value })} placeholder="₹" aria-label="Amount" />
-                {parts.length > 2 && (
-                  <button type="button" className="icon-btn" aria-label="Remove part"
-                    onClick={() => setParts(parts.filter((_, j) => j !== i))}>×</button>
-                )}
-              </div>
-            ))}
-            <div className="split-foot">
-              {parts.length < Math.min(clusters.length, 6) && (
-                <button type="button" className="link-btn"
-                  onClick={() => setParts([...parts, { clusterId: clusters.find((c) => !parts.some((p) => p.clusterId === c._id))?._id || "", amount: "" }])}>
-                  + Add another cluster
-                </button>
-              )}
-              <strong>Total {money(total)}</strong>
-            </div>
-          </div>
-        )}
-
-        <label className="field">
-          <span>{copy.what}</span>
-          <input value={title} onChange={(e) => setTitle(e.target.value)}
-            placeholder={kind === "expense" ? "e.g. Petrol, vegetables" : ""} />
-        </label>
-
-        {needsPerson && (
-          <label className="field">
-            <span>{kind === "lent" ? "Paid for (name)" : "Received from (name)"}</span>
-            <input value={person} onChange={(e) => setPerson(e.target.value)} list="people" placeholder="e.g. Person Name" />
-            <datalist id="people">{people.map((p) => <option key={p} value={p} />)}</datalist>
-          </label>
-        )}
-
-        <div className="field">
-          <span>{copy.method}</span>
-          <div className="segmented">
-            {["account", "cash"].map((m) => (
-              <label key={m} className={method === m ? "on" : ""}>
-                <input type="radio" name="method" checked={method === m} onChange={() => setMethod(m)} />
-                {m === "cash" ? "Cash" : "Account"}
-              </label>
-            ))}
-          </div>
-        </div>
-
-        <label className="field">
-          <span>Date</span>
-          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-        </label>
-
-        <label className="field">
-          <span>Note (optional)</span>
-          <input value={note} onChange={(e) => setNote(e.target.value)} />
-        </label>
-
-        {editing && txn.groupId && (
-          <p className="hint">Part of a split payment: title, date and method change for every part; the amount only for this part.</p>
-        )}
-        {canSplit && (
-          <button type="button" className="link-btn" onClick={toggleSplit}>
-            {split ? "Pay from one cluster only" : "Split across clusters (e.g. part bazar, part personal)"}
-          </button>
-        )}
-        {error && <p className="form-error" role="alert">{error}</p>}
-        <div className="modal__actions">
-          <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
-          <button className="btn btn-primary" disabled={busy}>{busy ? "Saving…" : copy.save}</button>
-        </div>
-      </form>
+      {formContent}
     </Modal>
   );
 }
