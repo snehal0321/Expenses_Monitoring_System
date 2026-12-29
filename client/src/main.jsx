@@ -2,6 +2,7 @@ import { createRoot } from "react-dom/client";
 import { createBrowserRouter, RouterProvider, Outlet, Navigate } from "react-router-dom";
 import "./index.css";
 import App from "./App.jsx";
+import QuickAdd from "./QuickAdd.jsx";
 import Login from "./Login.jsx";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
 import { AuthProvider } from "./AuthContext.jsx";
@@ -32,6 +33,7 @@ const router = createBrowserRouter([
     ),
     children: [
       { path: "/", element: <ProtectedRoute><App /></ProtectedRoute> },
+      { path: "/quick-add", element: <ProtectedRoute><QuickAdd /></ProtectedRoute> },
       { path: "/login", element: <Login /> },
       { path: "*", element: <Navigate to="/" replace /> },
     ],

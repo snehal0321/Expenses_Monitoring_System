@@ -1,7 +1,7 @@
 {
   "name": "Expense Monitoring System",
   "short_name": "Expenses",
-  "start_url": ".",
+  "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",
   "theme_color": "#4f46e5",
@@ -10,6 +10,20 @@
       "src": "/icons/Icon.png",
       "sizes": "192x192",
       "type": "image/png"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Add Expense",
+      "short_name": "Add Expense",
+      "url": "/quick-add",
+      "icons": [
+        {
+          "src": "/icons/add-expense.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     }
   ]
 }
