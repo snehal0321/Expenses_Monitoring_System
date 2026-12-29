@@ -66,7 +66,7 @@ export default function QuickAdd() {
           clusters={clusters}
           people={people}
           onClose={() => navigate("/")}
-          onSaved={() => navigate("/", { replace: true })}
+          onSaved={() => window.location.reload()}//navigate("/quick-add", { replace: true })}
           setLoading={setSaving}
           presentation="page"
         />
